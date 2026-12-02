@@ -173,3 +173,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
  .form-actions{align-items:stretch;flex-direction:column}.form-actions .primary{width:100%}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+@keyframes content-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.page-title,.summary-grid,.calendar-panel,.account-layout,.history-strip,.stats-content,.habit-list{animation:content-rise .42s cubic-bezier(.2,.75,.25,1) both}
+.sidebar nav button:active,.primary:active,.icon-button:active{transform:scale(.97)}
+.habit-icon,.panel-icon,.account-avatar{transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.habit-row:hover .habit-icon,.panel:hover .panel-icon{transform:rotate(-5deg) scale(1.05)}
