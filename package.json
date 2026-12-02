@@ -11,6 +11,7 @@
     "build": "npm run build -w frontend && npm run build -w backend"
   },
   "overrides": {
-    "@babel/code-frame": "7.27.1"
+    "@babel/code-frame": "7.27.1",
+    "@babel/helper-compilation-targets": "7.27.2"
   }
 }
