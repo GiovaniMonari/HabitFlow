@@ -1,1 +1,24 @@
-{"name":"HabitFlow","short_name":"HabitFlow","start_url":"/","display":"standalone","background_color":"#f8fafc","theme_color":"#2563eb","icons":[{"src":"/icons/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
+{
+  "name": "HabitFlow — hábitos com intenção",
+  "short_name": "HabitFlow",
+  "description": "Construa rotinas melhores, um dia de cada vez.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f3f2ec",
+  "theme_color": "#173b2c",
+  "categories": [
+    "lifestyle",
+    "health",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
