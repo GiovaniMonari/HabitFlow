@@ -162,7 +162,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .install-panel .text-button{margin-top:6px}
 @media(max-width:900px){.account-layout{grid-template-columns:1fr}.account-side{grid-template-columns:1fr 1fr}}
 @media(max-width:700px){
- .sidebar nav{grid-template-columns:repeat(5,1fr)}
+ .sidebar{height:68px;padding:6px 12px}
+ .sidebar nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+ .sidebar nav button{min-width:0;padding:5px 3px;font-size:10px}
+ .sidebar nav svg{width:20px;height:20px}
  .calendar-panel{padding:14px 10px}.calendar-weekdays,.calendar-grid{gap:4px}.calendar-day{min-height:49px;padding:7px 6px;border-radius:8px;font-size:10px}.calendar-day i{bottom:6px;left:7px;width:5px;height:5px}.calendar-weekdays span{font-size:8px;padding:4px 0}
  .calendar-legend{gap:10px;margin-top:14px;padding-top:13px}.calendar-legend span{font-size:9px}
  .month-switch{width:100%;justify-content:space-between}.calendar-title{gap:15px}
