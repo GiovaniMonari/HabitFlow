@@ -13,13 +13,14 @@ enum HabitFrequency {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  name         String
-  email        String   @unique
-  passwordHash String?  @map("password_hash")
-  timezone     String   @default("America/Sao_Paulo")
-  createdAt    DateTime @default(now()) @map("created_at")
-  habits       Habit[]
+  id               String             @id @default(uuid()) @db.Uuid
+  name             String
+  email            String             @unique
+  passwordHash     String?            @map("password_hash")
+  timezone         String             @default("America/Sao_Paulo")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  habits           Habit[]
+  pushSubscriptions PushSubscription[]
 
   @@map("users")
 }
@@ -39,8 +40,10 @@ model Habit {
   updatedAt    DateTime        @updatedAt @map("updated_at")
   user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   completions  HabitCompletion[]
+  reminderDeliveries ReminderDelivery[]
 
   @@index([userId, archivedAt])
+  @@index([reminderTime, archivedAt])
   @@map("habits")
 }
 
@@ -54,4 +57,28 @@ model HabitCompletion {
   @@unique([habitId, localDate])
   @@index([localDate])
   @@map("habit_completions")
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+model ReminderDelivery {
+  id        String   @id @default(uuid()) @db.Uuid
+  habitId   String   @map("habit_id") @db.Uuid
+  localDate DateTime @map("local_date") @db.Date
+  sentAt    DateTime @default(now()) @map("sent_at")
+  habit     Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+
+  @@unique([habitId, localDate])
+  @@map("reminder_deliveries")
 }
