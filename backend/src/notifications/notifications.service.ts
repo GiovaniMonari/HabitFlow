@@ -97,6 +97,13 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
         });
         if (alreadySent) continue;
 
+        // Reserve the reminder before sending to prevent duplicate pushes from overlapping checks.
+        try {
+          await this.prisma.reminderDelivery.create({ data: { habitId: habit.id, localDate } });
+        } catch {
+          continue;
+        }
+
         let delivered = false;
         const payload = JSON.stringify({
           title: 'Hora do seu hábito',
@@ -121,8 +128,10 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
           }
         }
 
-        if (delivered) {
-          await this.prisma.reminderDelivery.create({ data: { habitId: habit.id, localDate } }).catch(() => undefined);
+        if (!delivered) {
+          await this.prisma.reminderDelivery.deleteMany({
+            where: { habitId: habit.id, localDate },
+          }).catch(() => undefined);
         }
       }
     } catch (error: any) {
