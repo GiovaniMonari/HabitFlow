@@ -1,0 +1,58 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum HabitFrequency {
+  DAILY
+  CUSTOM
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  email        String   @unique
+  passwordHash String?  @map("password_hash")
+  googleId     String?  @unique @map("google_id")
+  timezone     String   @default("America/Sao_Paulo")
+  createdAt    DateTime @default(now()) @map("created_at")
+  habits       Habit[]
+
+  @@map("users")
+}
+
+model Habit {
+  id           String          @id @default(uuid()) @db.Uuid
+  userId       String          @map("user_id") @db.Uuid
+  name         String
+  description  String?
+  icon         String          @default("check-circle")
+  color        String          @default("#2563EB")
+  frequency    HabitFrequency  @default(DAILY)
+  weekdays     Int[]           @default([])
+  reminderTime String?         @map("reminder_time")
+  archivedAt   DateTime?       @map("archived_at")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  completions  HabitCompletion[]
+
+  @@index([userId, archivedAt])
+  @@map("habits")
+}
+
+model HabitCompletion {
+  id          String   @id @default(uuid()) @db.Uuid
+  habitId     String   @map("habit_id") @db.Uuid
+  localDate   DateTime @map("local_date") @db.Date
+  completedAt DateTime @default(now()) @map("completed_at")
+  habit       Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+
+  @@unique([habitId, localDate])
+  @@index([localDate])
+  @@map("habit_completions")
+}

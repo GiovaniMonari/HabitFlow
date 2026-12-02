@@ -1,0 +1,1 @@
+import Dexie,{Table} from 'dexie';type Snapshot={key:string;value:unknown;savedAt:number};class HabitDB extends Dexie{snapshots!:Table<Snapshot,string>;constructor(){super('habitflow');this.version(1).stores({snapshots:'key,savedAt'})}}export const db=new HabitDB();
