@@ -12,8 +12,10 @@ services:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: habitflow-db
+          property: connectionString
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: FRONTEND_URL
-        sync: false
+        value: https://habitflow-giovani-p1.vercel.app
