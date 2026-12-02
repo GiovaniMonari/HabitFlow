@@ -1,0 +1,14 @@
+name: HabitFlow API keep-alive
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  keep-api-awake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Wake Render API
+        run: curl --fail --silent --show-error --max-time 90 https://habitflow-api-gywd.onrender.com/api/v1/health
