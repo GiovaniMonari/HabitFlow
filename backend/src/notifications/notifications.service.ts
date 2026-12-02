@@ -82,7 +82,11 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
         const subscriptions = habit.user.pushSubscriptions;
         if (!subscriptions.length || !habit.reminderTime) continue;
         const local = this.localParts(now, habit.user.timezone || 'America/Sao_Paulo');
-        if (habit.reminderTime !== local.time) continue;
+        const [reminderHour, reminderMinute] = habit.reminderTime.split(':').map(Number);
+        const [currentHour, currentMinute] = local.time.split(':').map(Number);
+        const minutesLate = (currentHour * 60 + currentMinute) - (reminderHour * 60 + reminderMinute);
+        // A short grace window lets a sleeping free-tier instance deliver after it wakes.
+        if (minutesLate < 0 || minutesLate > 5) continue;
         if (habit.frequency === 'CUSTOM' && !habit.weekdays.includes(local.weekday)) continue;
 
         const localDate = new Date(`${local.dateKey}T00:00:00.000Z`);
