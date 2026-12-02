@@ -17,7 +17,6 @@ model User {
   name         String
   email        String   @unique
   passwordHash String?  @map("password_hash")
-  googleId     String?  @unique @map("google_id")
   timezone     String   @default("America/Sao_Paulo")
   createdAt    DateTime @default(now()) @map("created_at")
   habits       Habit[]
