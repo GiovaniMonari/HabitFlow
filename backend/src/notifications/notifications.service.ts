@@ -1,6 +1,42 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  ConflictException, Injectable, Logger, OnModuleDestroy, OnModuleInit,
+} from '@nestjs/common';
 import * as webpush from 'web-push';
 import { PrismaService } from '../prisma/prisma.service';
+
+const PUSH_PROVIDER_DOMAINS = [
+  'fcm.googleapis.com',
+  'push.services.mozilla.com',
+  'updates.push.services.mozilla.com',
+  'web.push.apple.com',
+  'push.apple.com',
+  'notify.windows.com',
+  'wns.windows.com',
+];
+
+function validatePushEndpoint(endpoint: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(endpoint);
+  } catch {
+    throw new ConflictException('Endpoint de notificação inválido.');
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+  const trustedProvider = PUSH_PROVIDER_DOMAINS.some(
+    (domain) => hostname === domain || hostname.endsWith(`.${domain}`),
+  );
+
+  if (
+    parsed.protocol !== 'https:'
+    || parsed.username
+    || parsed.password
+    || (parsed.port && parsed.port !== '443')
+    || !trustedProvider
+  ) {
+    throw new ConflictException('Provedor de notificações não permitido.');
+  }
+}
 
 @Injectable()
 export class NotificationsService implements OnModuleInit, OnModuleDestroy {
@@ -36,19 +72,47 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     return { publicKey: process.env.VAPID_PUBLIC_KEY || null, enabled: this.configured };
   }
 
-  async subscribe(userId: string, data: any) {
-    if (!data?.endpoint || !data?.keys?.p256dh || !data?.keys?.auth) {
-      throw new Error('Inscrição de notificação inválida');
-    }
-    return this.prisma.pushSubscription.upsert({
+  async subscribe(userId: string, data: { endpoint: string; keys: { p256dh: string; auth: string } }) {
+    validatePushEndpoint(data.endpoint);
+
+    const existing = await this.prisma.pushSubscription.findUnique({
       where: { endpoint: data.endpoint },
-      create: { userId, endpoint: data.endpoint, p256dh: data.keys.p256dh, auth: data.keys.auth },
-      update: { userId, p256dh: data.keys.p256dh, auth: data.keys.auth },
-      select: { id: true },
+      select: { id: true, userId: true },
     });
+
+    if (existing && existing.userId !== userId) {
+      throw new ConflictException('Esta inscrição já está vinculada a outra conta.');
+    }
+
+    if (existing) {
+      return this.prisma.pushSubscription.update({
+        where: { id: existing.id },
+        data: { p256dh: data.keys.p256dh, auth: data.keys.auth },
+        select: { id: true },
+      });
+    }
+
+    try {
+      return await this.prisma.pushSubscription.create({
+        data: {
+          userId,
+          endpoint: data.endpoint,
+          p256dh: data.keys.p256dh,
+          auth: data.keys.auth,
+        },
+        select: { id: true },
+      });
+    } catch (error: any) {
+      // Handles concurrent registration without ever transferring ownership.
+      if (error?.code === 'P2002') {
+        throw new ConflictException('Esta inscrição já está vinculada a uma conta.');
+      }
+      throw error;
+    }
   }
 
   async unsubscribe(userId: string, endpoint: string) {
+    validatePushEndpoint(endpoint);
     await this.prisma.pushSubscription.deleteMany({ where: { userId, endpoint } });
     return { success: true };
   }
@@ -58,7 +122,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
     }).formatToParts(date);
-    const get = (type: string) => parts.find(p => p.type === type)?.value || '00';
+    const get = (type: string) => parts.find((part) => part.type === type)?.value || '00';
     const dateKey = `${get('year')}-${get('month')}-${get('day')}`;
     const hour = get('hour');
     const minute = get('minute');
@@ -85,19 +149,17 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
         const [reminderHour, reminderMinute] = habit.reminderTime.split(':').map(Number);
         const [currentHour, currentMinute] = local.time.split(':').map(Number);
         const minutesLate = (currentHour * 60 + currentMinute) - (reminderHour * 60 + reminderMinute);
-        // A short grace window lets a sleeping free-tier instance deliver after it wakes.
         if (minutesLate < 0 || minutesLate > 5) continue;
         if (habit.frequency === 'CUSTOM' && !habit.weekdays.includes(local.weekday)) continue;
 
         const localDate = new Date(`${local.dateKey}T00:00:00.000Z`);
-        if (habit.completions.some(c => c.localDate.getTime() === localDate.getTime())) continue;
+        if (habit.completions.some((completion) => completion.localDate.getTime() === localDate.getTime())) continue;
 
         const alreadySent = await this.prisma.reminderDelivery.findUnique({
           where: { habitId_localDate: { habitId: habit.id, localDate } },
         });
         if (alreadySent) continue;
 
-        // Reserve the reminder before sending to prevent duplicate pushes from overlapping checks.
         try {
           await this.prisma.reminderDelivery.create({ data: { habitId: habit.id, localDate } });
         } catch {
@@ -112,16 +174,17 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
           tag: `habit-${habit.id}-${local.dateKey}`,
         });
 
-        for (const sub of subscriptions) {
+        for (const subscription of subscriptions) {
           try {
+            validatePushEndpoint(subscription.endpoint);
             await webpush.sendNotification({
-              endpoint: sub.endpoint,
-              keys: { p256dh: sub.p256dh, auth: sub.auth },
+              endpoint: subscription.endpoint,
+              keys: { p256dh: subscription.p256dh, auth: subscription.auth },
             }, payload);
             delivered = true;
           } catch (error: any) {
             if (error?.statusCode === 404 || error?.statusCode === 410) {
-              await this.prisma.pushSubscription.delete({ where: { id: sub.id } }).catch(() => undefined);
+              await this.prisma.pushSubscription.delete({ where: { id: subscription.id } }).catch(() => undefined);
             } else {
               this.logger.warn(`Push delivery failed: ${error?.message || error}`);
             }
