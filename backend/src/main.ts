@@ -10,6 +10,10 @@ async function bootstrap() {
   }
 
   const app = await NestFactory.create(AppModule);
+  // Render terminates TLS at its proxy. Trust the immediate proxy so IP-based
+  // throttling uses the forwarded client IP instead of one shared proxy address.
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
+
   app.setGlobalPrefix('api/v1');
   app.enableCors({
     origin: process.env.FRONTEND_URL?.split(',').map((origin) => origin.trim()).filter(Boolean)
