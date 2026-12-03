@@ -19,6 +19,18 @@ function parseLocalDate(value: string): Date {
   return date;
 }
 
+function validateCustomSchedule(frequency: string, weekdays: number[]): void {
+  if (frequency !== 'CUSTOM') return;
+  if (
+    !Array.isArray(weekdays)
+    || !weekdays.length
+    || weekdays.some((day: unknown) => !Number.isInteger(day) || Number(day) < 0 || Number(day) > 6)
+    || new Set(weekdays).size !== weekdays.length
+  ) {
+    throw new BadRequestException('Selecione ao menos um dia válido');
+  }
+}
+
 @Injectable()
 export class HabitsService {
   constructor(private prisma: PrismaService) {}
@@ -42,14 +54,10 @@ export class HabitsService {
 
   async create(userId: string, dto: any) {
     if (!dto.name?.trim()) throw new BadRequestException('Nome obrigatório');
-    if (dto.frequency === 'CUSTOM' && (
-      !Array.isArray(dto.weekdays)
-      || !dto.weekdays.length
-      || dto.weekdays.some((day: unknown) => !Number.isInteger(day) || Number(day) < 0 || Number(day) > 6)
-      || new Set(dto.weekdays).size !== dto.weekdays.length
-    )) {
-      throw new BadRequestException('Selecione ao menos um dia válido');
-    }
+    const frequency = dto.frequency || 'DAILY';
+    const weekdays = dto.weekdays || [];
+    validateCustomSchedule(frequency, weekdays);
+
     return this.prisma.habit.create({
       data: {
         userId,
@@ -57,8 +65,8 @@ export class HabitsService {
         description: dto.description || null,
         color: dto.color || '#2563EB',
         icon: dto.icon || 'check-circle',
-        frequency: dto.frequency || 'DAILY',
-        weekdays: dto.weekdays || [],
+        frequency,
+        weekdays,
         reminderTime: dto.reminderTime || null,
       },
     });
@@ -72,15 +80,11 @@ export class HabitsService {
   }
 
   async update(userId: string, id: string, dto: any) {
-    await this.owned(userId, id);
-    if (dto.frequency === 'CUSTOM' && (
-      !Array.isArray(dto.weekdays)
-      || !dto.weekdays.length
-      || dto.weekdays.some((day: unknown) => !Number.isInteger(day) || Number(day) < 0 || Number(day) > 6)
-      || new Set(dto.weekdays).size !== dto.weekdays.length
-    )) {
-      throw new BadRequestException('Selecione ao menos um dia válido');
-    }
+    const habit = await this.owned(userId, id);
+    const nextFrequency = dto.frequency ?? habit.frequency;
+    const nextWeekdays = dto.weekdays ?? habit.weekdays;
+    validateCustomSchedule(nextFrequency, nextWeekdays);
+
     return this.prisma.habit.update({
       where: { id },
       data: {
