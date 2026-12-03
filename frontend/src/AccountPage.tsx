@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Download, LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import { api } from './api';
 type User={id?:string;name:string;email:string;timezone?:string;createdAt?:string};
-export default function AccountPage({user,installPrompt,onInstalled}:{user?:User|null;installPrompt:any;onInstalled:()=>void;onSignOut:()=>void}) {
+export default function AccountPage({user,installPrompt,onInstalled,onSignOut}:{user?:User|null;installPrompt:any;onInstalled:()=>void;onSignOut:()=>void}) {
  const qc=useQueryClient();const [name,setName]=useState(user?.name||'');const [timezone,setTimezone]=useState(user?.timezone||'America/Sao_Paulo');const [saved,setSaved]=useState(false);
  useEffect(()=>{setName(user?.name||'');setTimezone(user?.timezone||'America/Sao_Paulo')},[user?.name,user?.timezone]);
  const update=useMutation({mutationFn:()=>api<User>('/auth/me',{method:'PATCH',body:JSON.stringify({name,timezone})}),onSuccess:r=>{setName(r.name);setTimezone(r.timezone||timezone);setSaved(true);window.setTimeout(()=>setSaved(false),2500);qc.invalidateQueries({queryKey:['me']})}});
