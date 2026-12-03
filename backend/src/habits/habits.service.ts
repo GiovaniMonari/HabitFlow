@@ -4,7 +4,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 
 function parseLocalDate(value: string): Date {
-  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw new BadRequestException('Data inválida. Use o formato AAAA-MM-DD.');
   }
   const [year, month, day] = value.split('-').map(Number);
