@@ -1,3 +1,61 @@
-import { Body,Controller,Delete,Get,Param,Patch,Post,Query,Req,UseGuards } from '@nestjs/common'; import { IsArray,IsIn,IsOptional,IsString,MaxLength } from 'class-validator'; import { JwtAuthGuard } from '../auth/auth.guard'; import { HabitsService } from './habits.service';
-class HabitDto{@IsString() @MaxLength(60) name:string;@IsOptional() @IsString() description?:string;@IsOptional() @IsString() color?:string;@IsOptional() @IsString() icon?:string;@IsOptional() @IsIn(['DAILY','CUSTOM']) frequency?:'DAILY'|'CUSTOM';@IsOptional() @IsArray() weekdays?:number[];@IsOptional() @IsString() reminderTime?:string}
-@Controller('habits') @UseGuards(JwtAuthGuard) export class HabitsController{constructor(private service:HabitsService){} @Get() list(@Req() r:any){return this.service.list(r.user.id)} @Post() create(@Req() r:any,@Body() d:HabitDto){return this.service.create(r.user.id,d)} @Patch(':id') update(@Req() r:any,@Param('id') id:string,@Body() d:HabitDto){return this.service.update(r.user.id,id,d)} @Delete(':id') remove(@Req() r:any,@Param('id') id:string){return this.service.remove(r.user.id,id)} @Post(':id/completions') complete(@Req() r:any,@Param('id') id:string,@Body() d:{date:string}){return this.service.complete(r.user.id,id,d.date)} @Delete(':id/completions') uncomplete(@Req() r:any,@Param('id') id:string,@Query('date') date:string){return this.service.uncomplete(r.user.id,id,date)} }
+import {
+  Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards,
+} from '@nestjs/common';
+import {
+  ArrayUnique, IsArray, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min,
+} from 'class-validator';
+import { JwtAuthGuard } from '../auth/auth.guard';
+import { HabitsService } from './habits.service';
+
+class HabitDto {
+  @IsString() @MaxLength(60) name: string;
+  @IsOptional() @IsString() @MaxLength(500) description?: string;
+  @IsOptional() @IsString() @MaxLength(32) color?: string;
+  @IsOptional() @IsString() @MaxLength(64) icon?: string;
+  @IsOptional() @IsIn(['DAILY', 'CUSTOM']) frequency?: 'DAILY' | 'CUSTOM';
+  @IsOptional() @IsArray() @ArrayUnique() @IsInt({ each: true })
+  @Min(0, { each: true }) @Max(6, { each: true }) weekdays?: number[];
+  @IsOptional() @IsString() @Matches(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
+  reminderTime?: string;
+}
+
+class CompletionDateDto {
+  @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  date: string;
+}
+
+@Controller('habits')
+@UseGuards(JwtAuthGuard)
+export class HabitsController {
+  constructor(private service: HabitsService) {}
+
+  @Get()
+  list(@Req() req: any) {
+    return this.service.list(req.user.id);
+  }
+
+  @Post()
+  create(@Req() req: any, @Body() dto: HabitDto) {
+    return this.service.create(req.user.id, dto);
+  }
+
+  @Patch(':id')
+  update(@Req() req: any, @Param('id') id: string, @Body() dto: HabitDto) {
+    return this.service.update(req.user.id, id, dto);
+  }
+
+  @Delete(':id')
+  remove(@Req() req: any, @Param('id') id: string) {
+    return this.service.remove(req.user.id, id);
+  }
+
+  @Post(':id/completions')
+  complete(@Req() req: any, @Param('id') id: string, @Body() dto: CompletionDateDto) {
+    return this.service.complete(req.user.id, id, dto.date);
+  }
+
+  @Delete(':id/completions')
+  uncomplete(@Req() req: any, @Param('id') id: string, @Query('date') date: string) {
+    return this.service.uncomplete(req.user.id, id, date);
+  }
+}
