@@ -1,6 +1,8 @@
 import { Body, Controller, Delete, Get, Post, Req, UseGuards } from '@nestjs/common';
 import { Type } from 'class-transformer';
-import { IsString, IsUrl, Matches, MaxLength, ValidateNested } from 'class-validator';
+import {
+  IsDefined, IsString, IsUrl, Matches, MaxLength, ValidateNested,
+} from 'class-validator';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { NotificationsService } from './notifications.service';
 
@@ -17,17 +19,20 @@ class PushKeysDto {
 }
 
 class SubscribeDto {
+  @IsDefined()
   @IsString()
   @IsUrl({ protocols: ['https'], require_protocol: true, require_tld: true })
   @MaxLength(2048)
   endpoint: string;
 
+  @IsDefined()
   @ValidateNested()
   @Type(() => PushKeysDto)
   keys: PushKeysDto;
 }
 
 class UnsubscribeDto {
+  @IsDefined()
   @IsString()
   @IsUrl({ protocols: ['https'], require_protocol: true, require_tld: true })
   @MaxLength(2048)
