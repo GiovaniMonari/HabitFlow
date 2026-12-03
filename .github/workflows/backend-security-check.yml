@@ -1,4 +1,4 @@
-name: Backend security checks
+name: Backend security and regression checks
 
 on:
   pull_request:
@@ -10,12 +10,13 @@ on:
       - main
     paths:
       - "backend/**"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  build-and-test:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -33,3 +34,5 @@ jobs:
         run: npx prisma generate
       - name: Compile backend
         run: npm run build
+      - name: Run service regression tests
+        run: npm test
