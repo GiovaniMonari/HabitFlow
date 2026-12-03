@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { AuthService } = require('../src/auth/auth.service');
 const { HabitsService } = require('../src/habits/habits.service');
 const { NotificationsService } = require('../src/notifications/notifications.service');
+const bcrypt = require('bcrypt');
 
 const statusIs = (status) => (error) => error && error.getStatus?.() === status;
 
@@ -48,7 +49,8 @@ test('auth: duplicate registration is rejected', async () => {
 });
 
 test('auth: invalid credentials are rejected without issuing a token', async () => {
-  const prisma = { user: { findUnique: async () => ({ id: 'user-1', passwordHash: '$2b$12$invalid' }) } };
+  const passwordHash = await bcrypt.hash('CorrectPassword123', 4);
+  const prisma = { user: { findUnique: async () => ({ id: 'user-1', passwordHash }) } };
   const service = new AuthService(prisma, { signAsync: async () => 'unused' });
   await assert.rejects(
     service.login({ email: 'teste@example.com', password: 'wrong-password' }),
