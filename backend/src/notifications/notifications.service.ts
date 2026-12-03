@@ -1,5 +1,5 @@
 import {
-  ConflictException, Injectable, Logger, OnModuleDestroy, OnModuleInit,
+  BadRequestException, ConflictException, Injectable, Logger, OnModuleDestroy, OnModuleInit,
 } from '@nestjs/common';
 import * as webpush from 'web-push';
 import { PrismaService } from '../prisma/prisma.service';
@@ -19,7 +19,7 @@ function validatePushEndpoint(endpoint: string): void {
   try {
     parsed = new URL(endpoint);
   } catch {
-    throw new ConflictException('Endpoint de notificação inválido.');
+    throw new BadRequestException('Endpoint de notificação inválido.');
   }
 
   const hostname = parsed.hostname.toLowerCase();
@@ -34,7 +34,7 @@ function validatePushEndpoint(endpoint: string): void {
     || (parsed.port && parsed.port !== '443')
     || !trustedProvider
   ) {
-    throw new ConflictException('Provedor de notificações não permitido.');
+    throw new BadRequestException('Provedor de notificações não permitido.');
   }
 }
 
@@ -73,6 +73,9 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async subscribe(userId: string, data: { endpoint: string; keys: { p256dh: string; auth: string } }) {
+    if (!data?.endpoint || !data?.keys?.p256dh || !data?.keys?.auth) {
+      throw new BadRequestException('Inscrição de notificação inválida.');
+    }
     validatePushEndpoint(data.endpoint);
 
     const existing = await this.prisma.pushSubscription.findUnique({
