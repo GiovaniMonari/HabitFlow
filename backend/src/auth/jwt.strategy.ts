@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { createHash } from 'crypto';
@@ -16,15 +16,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
       secretOrKey: secret,
+      passReqToCallback: true,
     });
   }
 
-  async validate(payload: any) {
-    const token = ExtractJwt.fromAuthHeaderAsBearerToken()({ headers: (this as any).request?.headers } as any);
-    if (!token) throw new Error('Unauthorized');
+  async validate(req: any, payload: any) {
+    const token = ExtractJwt.fromAuthHeaderAsBearerToken()(req);
+    if (!token) throw new UnauthorizedException();
     const tokenHash = createHash('sha256').update(token).digest('hex');
     const revoked = await this.prisma.revokedAccessToken.findUnique({ where: { tokenHash } });
-    if (revoked) throw new Error('Unauthorized');
+    if (revoked) throw new UnauthorizedException('Sessão encerrada');
     return { id: payload.sub, email: payload.email };
   }
 }
