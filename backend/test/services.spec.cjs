@@ -182,3 +182,23 @@ test('notifications: does not transfer a subscription between users', async () =
     statusIs(409),
   );
 });
+
+test('auth: logout revokes the access token by storing only its SHA-256 hash', async () => {
+  const { createHash } = require('node:crypto');
+  let stored;
+  let cleaned = false;
+  const prisma = {
+    revokedAccessToken: {
+      upsert: async (args) => { stored = args; return {}; },
+      deleteMany: async () => { cleaned = true; return { count: 0 }; },
+    },
+  };
+  const jwt = { decode: () => ({ exp: Math.floor(Date.now() / 1000) + 600 }) };
+  const token = 'opaque-test-access-token';
+  const result = await new AuthService(prisma, jwt).logout(token);
+
+  assert.equal(result.success, true);
+  assert.equal(stored.where.tokenHash, createHash('sha256').update(token).digest('hex'));
+  assert.notEqual(stored.where.tokenHash, token);
+  assert.equal(cleaned, true);
+});

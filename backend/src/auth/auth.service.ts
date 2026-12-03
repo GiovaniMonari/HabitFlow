@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { createHash } from 'crypto';
+import { UnauthorizedException as AuthUnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -22,6 +24,21 @@ export class AuthService {
       { secret, expiresIn: '30m' },
     );
     return { accessToken, user: { id: user.id, name: user.name, email: user.email } };
+  }
+
+  async logout(token: string) {
+    const payload = this.jwt.decode(token) as { exp?: number } | null;
+    if (!payload?.exp || payload.exp * 1000 <= Date.now()) {
+      throw new AuthUnauthorizedException('Token inválido ou expirado');
+    }
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    await this.prisma.revokedAccessToken.upsert({
+      where: { tokenHash },
+      create: { tokenHash, expiresAt: new Date(payload.exp * 1000) },
+      update: { expiresAt: new Date(payload.exp * 1000) },
+    });
+    await this.prisma.revokedAccessToken.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+    return { success: true, message: 'Sessão encerrada com sucesso' };
   }
 
   async register(dto: any) {
